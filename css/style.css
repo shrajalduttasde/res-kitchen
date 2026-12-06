@@ -37,3 +37,5 @@ label{display:flex;align-items:center;gap:8px;font-weight:600}
 @keyframes pagein{from{opacity:0;transform:translateY(8px)}}
 @media print{.top,.mnav,.noprint{display:none!important}body{background:#fff}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+[hidden]{display:none!important}
