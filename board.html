@@ -1,16 +1,40 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kitchen</title><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><meta name="theme-color" content="#5b1a08"><link rel="stylesheet" href="css/style.css"></head><body>
-<header class="top"><b>Kitchen</b><nav><span class="live on" id="cnt"></span><button class="mini" onclick="logout()">Log out</button></nav></header>
-<main><div class="grid2"><section><h2>To cook</h2><div id="todo"></div></section><section><h2>Cooking now</h2><div id="doing"></div></section></div></main>
+<header class="top"><b>Kitchen</b><nav><span class="live on" id="cnt"></span><button class="mini" id="awake">Keep screen on</button><button class="mini" onclick="logout()">Log out</button></nav></header>
+<main><section class="panel"><h2>To prepare now</h2><div id="tot"></div></section>
+<div class="grid2"><section><h2>To cook</h2><div id="todo"></div></section><section><h2>Cooking now</h2><div id="doing"></div></section></div>
+<section class="panel"><h2>Recently ready <small>(bring an order back if it was tapped by mistake)</small></h2><div id="rec"></div></section>
+<section class="panel"><h2>Dish availability <small>(sold-out dishes disappear from customers' menus at once)</small></h2><div class="av" id="av"></div></section></main>
+<div id="toast" hidden style="position:fixed;left:50%;bottom:20px;translate:-50% 0;background:#2b1409;color:#fff;padding:12px 18px;border-radius:12px;z-index:30;max-width:90%"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
 <script>
-guard();let seen=0;
+guard();$('#todo').innerHTML=SK.card(2);$('#doing').innerHTML=SK.card(1);$('#tot').innerHTML=SK.lines(2);$('#rec').innerHTML=SK.lines(2);$('#av').innerHTML=SK.lines(4);
+let seen=0,O=[],loaded=false;const ALG=/allerg|\bnuts?\b|peanut|gluten|dairy|lactose|\beggs?\b|shellfish|seafood|\bsoy|sesame/i;
+const toast=m=>{$('#toast').textContent=m;$('#toast').hidden=false;setTimeout(()=>$('#toast').hidden=true,4000)};
 const beep=()=>{try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=660;o.start();o.stop(a.currentTime+.3)}catch{}};
-const card=o=>`<div class="ord"><div class="row" style="margin:0"><b style="font-size:1.4rem">Table ${o.table_no}</b><span class="clk" data-t="${o.kitchen_at||o.created_at}">00:00</span></div>${o.items.map(i=>`<div class="big"><b>${i.qty} x</b>${safe(i.name)}</div>`).join('')}${o.note?`<p>Note: ${safe(o.note)}</p>`:''}<button class="btn" data-id="${o.id}" data-s="${o.status=='accepted'?'cooking':'ready'}">${o.status=='accepted'?'Start cooking':'Mark ready'}</button></div>`;
-async function load(){const{data}=await sb.from('orders').select('*').in('status',['accepted','cooking']);const o=(data||[]).sort((a,b)=>new Date(a.kitchen_at||a.created_at)-new Date(b.kitchen_at||b.created_at)),t=o.filter(x=>x.status=='accepted');
-if(t.length>seen)beep();seen=t.length;$('#todo').innerHTML=t.map(card).join('')||'<p class="empty">No orders waiting.</p>';$('#doing').innerHTML=o.filter(x=>x.status=='cooking').map(card).join('')||'<p class="empty">Nothing cooking.</p>';$('#cnt').textContent=o.length+' active'}
-document.body.onclick=async e=>{const b=e.target.closest('button[data-s]');if(!b)return;b.disabled=true;await sb.from('orders').update({status:b.dataset.s}).eq('id',b.dataset.id);load()};
+const card=o=>{const al=o.note&&ALG.test(o.note),all=o.items.every(i=>i.done),red='background:#fdecee;color:var(--err)';
+ return `<div class="ord${o.rush?' rush':''}${al?' alg':''}"><div class="row" style="margin:0"><b style="font-size:1.4rem">Table ${o.table_no}</b><span>${o.rush?`<span class="tag" style="${red}">RUSH</span> `:''}${al?`<span class="tag" style="${red}">ALLERGY</span> `:''}<span class="clk" data-t="${o.kitchen_at||o.created_at}">00:00</span></span></div>`+
+ o.items.map((i,k)=>`<button class="big dish${i.done?' done':''}" data-oid="${o.id}" data-k="${k}"><span class="chk"></span><b>${i.qty} x</b>${safe(i.name)}</button>`).join('')+(o.note?`<p>Note: ${safe(o.note)}</p>`:'')+
+ `<button class="btn${o.status=='accepted'||all?'':' ghost'}" data-id="${o.id}" data-s="${o.status=='accepted'?'cooking':'ready'}">${o.status=='accepted'?'Start cooking':'Mark ready'}</button></div>`};
+function render(){const t=O.filter(x=>x.status=='accepted'),d=O.filter(x=>x.status=='cooking');
+ $('#todo').innerHTML=t.map(card).join('')||'<p class="empty">No orders waiting.</p>';$('#doing').innerHTML=d.map(card).join('')||'<p class="empty">Nothing cooking.</p>';$('#cnt').textContent=O.length+' active';
+ const m=new Map();O.forEach(o=>o.items.forEach(i=>{if(!i.done)m.set(i.name,(m.get(i.name)||0)+i.qty)}));
+ $('#tot').innerHTML=m.size?'<div class="pills">'+[...m].sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<span class="pill">${q} x ${safe(n)}</span>`).join('')+'</div>':'<p class="empty">Nothing to prepare.</p>'}
+async function load(){const{data}=await sb.from('orders').select('*').in('status',['accepted','cooking']);
+ O=(data||[]).sort((a,b)=>(b.rush-a.rush)||(new Date(a.kitchen_at||a.created_at)-new Date(b.kitchen_at||b.created_at)));const n=O.filter(x=>x.status=='accepted').length;if(loaded&&n>seen)beep();seen=n;loaded=true;render();recent()}
+async function recent(){const{data}=await sb.from('orders').select('id,table_no,items,created_at').eq('status','ready').order('created_at',{ascending:false}).limit(5);
+ $('#rec').innerHTML=(data||[]).map(o=>`<div class="line"><span><b>Table ${o.table_no}</b><br><small>${o.items.map(i=>safe(i.qty+' x '+i.name)).join(', ')}</small></span><button class="mini" data-recall="${o.id}">Bring back</button></div>`).join('')||'<p class="empty">No ready orders waiting to be served.</p>'}
+async function loadAv(){const{data}=await sb.from('menu_items').select('id,name,category,available').order('category').order('name');
+ $('#av').innerHTML=(data||[]).map(m=>`<div class="line"><span>${safe(m.name)}<br><small>${safe(m.category)}</small></span><button class="mini${m.available?' fill':''}" data-av="${m.id}" data-on="${m.available?1:0}">${m.available?'In stock':'Sold out'}</button></div>`).join('')||'<p class="empty">No dishes yet.</p>'}
+document.body.onclick=async e=>{
+ const d=e.target.closest('.dish');if(d){const o=O.find(x=>x.id==d.dataset.oid),k=+d.dataset.k;if(!o)return;o.items[k].done=!o.items[k].done;render();await sb.from('orders').update({items:o.items}).eq('id',o.id);return}
+ const b=e.target.closest('button[data-s]');if(b){b.disabled=true;await sb.from('orders').update({status:b.dataset.s}).eq('id',b.dataset.id);load();return}
+ const r=e.target.closest('[data-recall]');if(r){await sb.from('orders').update({status:'cooking'}).eq('id',r.dataset.recall);toast('Order moved back to cooking.');load();return}
+ const v=e.target.closest('[data-av]');if(v){v.disabled=true;await sb.from('menu_items').update({available:v.dataset.on!='1'}).eq('id',v.dataset.av);toast(v.dataset.on=='1'?'Marked sold out. Customers no longer see it.':'Back in stock.');loadAv()}};
+let wl=null,want=false;async function keep(){try{wl=await navigator.wakeLock.request('screen');$('#awake').textContent='Screen stays on';$('#awake').classList.add('fill')}catch(e){toast('This browser cannot keep the screen on.');want=false}}
+$('#awake').onclick=async()=>{if(want){want=false;try{await wl.release()}catch{}wl=null;$('#awake').textContent='Keep screen on';$('#awake').classList.remove('fill')}else{want=true;keep()}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&want)keep()});
 setInterval(()=>document.querySelectorAll('.clk').forEach(e=>{const s=Math.max(0,Math.floor((Date.now()-new Date(e.dataset.t))/1000));e.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');e.className='clk'+(s>1200?' late':s>600?' warn':'')}),1000);
-load();setInterval(load,60000);sb.channel('k').on('postgres_changes',{event:'*',schema:'public',table:'orders'},load).subscribe();
+load();loadAv();setInterval(load,60000);sb.channel('k').on('postgres_changes',{event:'*',schema:'public',table:'orders'},load).subscribe();
 </script></body></html>
