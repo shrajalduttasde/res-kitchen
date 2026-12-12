@@ -18,3 +18,9 @@ window.SK={
  card:n=>Array.from({length:n||3},()=>`<div class="skcard"><div class="sk skl w2"></div><div class="sk skl w1"></div><div class="sk skl w3"></div><div class="sk skb" style="margin-top:10px"></div></div>`).join(""),
  lines:n=>Array.from({length:n||4},()=>`<div class="line"><div class="sk skl w1" style="flex:1;margin:6px 0"></div><div class="sk skl" style="width:60px;margin:6px 0"></div></div>`).join(""),
  kpi:n=>Array.from({length:n||6},()=>`<div class="sk skkpi"></div>`).join("")};
+
+// ---- roles: only kitchen staff, managers and owners may use the kitchen board ----
+let _who=null;
+window.whoami=()=>_who||(_who=sb.rpc('my_role').then(r=>r.error?'owner':(r.data||null),()=>'owner'));
+window.requireRole=async allowed=>{const r=await whoami();if(allowed.includes(r))return r;
+ document.body.innerHTML='<main style="max-width:460px;margin:14vh auto;text-align:center;padding:0 20px"><h1>No access</h1><p>Your account ('+safe(r||'not set up as staff')+') cannot use the kitchen board.</p><a class="btn" href="index.html" onclick="sb.auth.signOut()">Sign out</a></main>';return r};

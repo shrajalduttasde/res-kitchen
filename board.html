@@ -9,7 +9,7 @@
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
 <script>
-guard();$('#todo').innerHTML=SK.card(2);$('#doing').innerHTML=SK.card(1);$('#tot').innerHTML=SK.lines(2);$('#rec').innerHTML=SK.lines(2);$('#av').innerHTML=SK.lines(4);
+guard();requireRole(['kitchen','owner','manager']);$('#todo').innerHTML=SK.card(2);$('#doing').innerHTML=SK.card(1);$('#tot').innerHTML=SK.lines(2);$('#rec').innerHTML=SK.lines(2);$('#av').innerHTML=SK.lines(4);
 let seen=0,O=[],loaded=false;const ALG=/allerg|\bnuts?\b|peanut|gluten|dairy|lactose|\beggs?\b|shellfish|seafood|\bsoy|sesame/i;
 const toast=m=>{$('#toast').textContent=m;$('#toast').hidden=false;setTimeout(()=>$('#toast').hidden=true,4000)};
 const beep=()=>{try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=660;o.start();o.stop(a.currentTime+.3)}catch{}};
