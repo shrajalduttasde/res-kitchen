@@ -99,3 +99,8 @@ select option:disabled{color:#b5a79a}
  .tk-h{font-size:30px;font-weight:900}.tk-b{margin:6px 0;padding:2px;border:3px solid #000;text-align:center;font-size:20px;font-weight:900}
  .tk-i{margin:5px 0;font-size:18px}.tk-i small{display:block;font-size:14px;font-weight:600}.tk-m,.tk-n{font-size:13px}
 }
+
+/* name stays on one line; long rows keep their button aligned */
+.brand{white-space:nowrap;flex-shrink:0}
+.line>span{flex:1;min-width:0;overflow-wrap:anywhere}.line>span:only-child,.line>span+b,.line>span+span{flex:0 1 auto}.line>button{flex:none;align-self:center;white-space:nowrap}
+.top{padding:5px 12px;gap:6px 10px}.brand{font-size:1rem;gap:6px}.brand img{width:26px;height:26px}.ptag{font-size:.75rem;padding:2px 9px}.top nav{gap:6px}.top .mini{min-height:30px;padding:4px 10px;font-size:.78rem}

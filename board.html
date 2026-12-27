@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kitchen</title><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><meta name="theme-color" content="#5b1a08"><link rel="stylesheet" href="css/style.css"></head><body>
-<header class="top"><b>Kitchen</b><nav><span class="live on" id="cnt"></span><select id="stn" aria-label="Kitchen station"><option value="">All stations</option></select><button class="mini" id="ap" type="button">Auto-print: off</button><button class="mini" id="awake">Keep screen on</button><button class="mini" onclick="logout()">Log out</button></nav></header>
+<header class="top"><b>Kitchen</b><nav><span class="live on" id="cnt"></span><button class="mini" id="ap" type="button">Auto-print: off</button><button class="mini" id="awake">Keep screen on</button><button class="mini" onclick="logout()">Log out</button></nav></header>
 <main><section class="panel"><h2>To prepare now</h2><div id="tot"></div></section>
 <div class="grid2"><section><h2>To cook</h2><div id="todo"></div></section><section><h2>Cooking now</h2><div id="doing"></div></section></div>
 <section class="panel" id="holdp" hidden><h2>On hold <small>(waiting for an earlier course to be served)</small></h2><div id="held"></div></section>
@@ -12,7 +12,7 @@
 <script src="js/app.js"></script>
 <script>
 guard();requireRole(['kitchen','owner','manager']);$('#todo').innerHTML=SK.card(2);$('#doing').innerHTML=SK.card(1);$('#tot').innerHTML=SK.lines(2);$('#rec').innerHTML=SK.lines(2);$('#av').innerHTML=SK.lines(4);
-let seen=0,O=[],H=[],loaded=false,DT={},STN=localStorage.getItem('kstation')||'',AP=localStorage.getItem('kautoprint')==='1',LIST=[];const ALG=/allerg|\bnuts?\b|peanut|gluten|dairy|lactose|\beggs?\b|shellfish|seafood|\bsoy|sesame/i;
+let seen=0,O=[],H=[],loaded=false,DT={},STN='',AP=localStorage.getItem('kautoprint')==='1',LIST=[];const ALG=/allerg|\bnuts?\b|peanut|gluten|dairy|lactose|\beggs?\b|shellfish|seafood|\bsoy|sesame/i;
 const optTxt=i=>i.opts&&i.opts.length?i.opts.join(', '):'';
 const stOf=i=>(i.station&&String(i.station).trim())||'Main kitchen',mine=i=>!STN||stOf(i)===STN,vis=o=>!STN||o.items.some(i=>mine(i)&&!i.done),visH=o=>!STN||o.items.some(mine);
 const CRS={starter:'Starters',main:'Mains',dessert:'Dessert'},crsOf=o=>{const c=[...new Set(o.items.map(i=>i.course||''))];return c.length==1&&c[0]?CRS[c[0]]:''};
@@ -25,7 +25,7 @@ const card=o=>{const al=(o.note&&ALG.test(o.note))||o.items.some(i=>i.note&&ALG.
  (others.length?`<small class="also">Other stations: ${others.map(i=>safe(i.qty+' x '+i.name+' ('+stOf(i)+')')).join(', ')}</small>`:'')+(o.note?`<p>Note: ${safe(o.note)}</p>`:'')+
  `<div class="row" style="margin-top:8px"><button class="mini" data-print="${o.id}" type="button">Print ticket</button>${STN?'':`<button class="btn${o.status=='accepted'||all?'':' ghost'}" data-id="${o.id}" data-s="${o.status=='accepted'?'cooking':'ready'}">${o.status=='accepted'?'Start cooking':'Mark ready'}</button>`}</div></div>`};
 const heldCard=o=>`<div class="line"><span><b>Table ${o.table_no}</b> <span class="tag">${crsOf(o)||'Later course'}</span><br><small>${o.items.filter(i=>!STN||mine(i)).map(i=>safe(i.qty+' x '+i.name+(optTxt(i)?' ('+optTxt(i)+')':''))).join(', ')}</small></span><button class="mini fill" data-fire="${o.id}">Send now</button></div>`;
-function stations(){const set=new Set(['Main kitchen',...LIST]);[...O,...H].forEach(o=>o.items.forEach(i=>set.add(stOf(i))));if(STN)set.add(STN);const sel=$('#stn'),cur=STN;sel.innerHTML='<option value="">All stations</option>'+[...set].sort().map(x=>`<option${x===cur?' selected':''}>${safe(x)}</option>`).join('')}
+function stations(){}
 function render(){const V=O.filter(vis),t=V.filter(x=>x.status=='accepted'),d=V.filter(x=>x.status=='cooking'),HV=H.filter(visH);stations();
  $('#todo').innerHTML=t.map(card).join('')||'<p class="empty">No orders waiting.</p>';$('#doing').innerHTML=d.map(card).join('')||'<p class="empty">Nothing cooking.</p>';
  $('#cnt').textContent=V.length+' active'+(HV.length?', '+HV.length+' on hold':'');$('#holdp').hidden=!HV.length;$('#held').innerHTML=HV.map(heldCard).join('');
@@ -56,7 +56,6 @@ document.body.onclick=async e=>{
  const b=e.target.closest('button[data-s]');if(b){b.disabled=true;await sb.from('orders').update({status:b.dataset.s}).eq('id',b.dataset.id);load();return}
  const r=e.target.closest('[data-recall]');if(r){await sb.from('orders').update({status:'cooking'}).eq('id',r.dataset.recall);toast('Order moved back to cooking.');load();return}
  const v=e.target.closest('[data-av]');if(v){v.disabled=true;await sb.from('menu_items').update({available:v.dataset.on!='1'}).eq('id',v.dataset.av);toast(v.dataset.on=='1'?'Marked sold out. Customers no longer see it.':'Back in stock.');loadAv()}};
-$('#stn').onchange=()=>{STN=$('#stn').value;localStorage.setItem('kstation',STN);O.forEach(o=>mark(o.id));render()};
 $('#ap').onclick=()=>{AP=!AP;localStorage.setItem('kautoprint',AP?'1':'0');if(AP){O.forEach(o=>mark(o.id));toast('Auto-print is on. Tickets print for new orders only.')}paintAP()};paintAP();
 let wl=null,want=false;async function keep(){try{wl=await navigator.wakeLock.request('screen');$('#awake').textContent='Screen stays on';$('#awake').classList.add('fill')}catch(e){toast('This browser cannot keep the screen on.');want=false}}
 $('#awake').onclick=async()=>{if(want){want=false;try{await wl.release()}catch{}wl=null;$('#awake').textContent='Keep screen on';$('#awake').classList.remove('fill')}else{want=true;keep()}};
